@@ -100,12 +100,35 @@ Code:
 
     try:
         if api_type in ("openai", "groq"):
-            model = "llama-3.3-70b-versatile" if api_type == "groq" else "gpt-4o-mini"
-            response = client.chat.completions.create(
-                model=model,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.2,  # deterministic
-            )
+            if api_type == "groq":
+                # Fallback models in case of decommission
+                models = [
+                    "llama-3.3-70b-versatile",
+                    "llama-3.2-90b-vision-preview",
+                    "mixtral-8x7b-32768",
+                ]
+            else:
+                models = ["gpt-4o-mini"]
+
+            # Try primary model, fall back if decommissioned
+            response = None
+            last_error = None
+            for model in models:
+                try:
+                    response = client.chat.completions.create(
+                        model=model,
+                        messages=[{"role": "user", "content": prompt}],
+                        temperature=0.2,
+                    )
+                    break
+                except Exception as e:
+                    last_error = e
+                    if "decommissioned" in str(e).lower():
+                        continue
+                    raise
+
+            if not response:
+                raise last_error or Exception("No model available")
             text = response.choices[0].message.content
         else:  # gemini
             model = client.GenerativeModel("gemini-2.0-flash")
