@@ -3,9 +3,24 @@
 
 import streamlit as st
 import os
-import json
 from code_reviewer import review_code, ReviewIssue, format_review
 
+# Load secrets from .streamlit/secrets.toml or Streamlit Cloud
+try:
+    groq_key = st.secrets.get("GROQ_KEY")
+    openai_key = st.secrets.get("OPENAI_KEY")
+    gemini_key = st.secrets.get("GEMINI_KEY")
+    llm_api = st.secrets.get("LLM_API", "groq")
+
+    if groq_key:
+        os.environ["GROQ_KEY"] = groq_key
+    if openai_key:
+        os.environ["OPENAI_KEY"] = openai_key
+    if gemini_key:
+        os.environ["GEMINI_KEY"] = gemini_key
+    os.environ["LLM_API"] = llm_api
+except Exception:
+    pass
 
 def severity_color(sev: str) -> str:
     """Map severity to color."""
@@ -25,38 +40,16 @@ st.markdown("Powered by Groq LLM • Find bugs, improvements & best practices")
 # Sidebar: settings & examples
 with st.sidebar:
     st.header("Settings")
-    api_choice = st.selectbox(
-        "LLM API",
-        ["Groq (Free)", "OpenAI", "Gemini"],
-        help="Groq is free and fast",
-    )
 
-    if "Groq" in api_choice:
-        key_env = "GROQ_KEY"
-        key_placeholder = "gsk_..."
-    elif "OpenAI" in api_choice:
-        key_env = "OPENAI_KEY"
-        key_placeholder = "sk-..."
+    # Show current API status
+    if os.getenv("GROQ_KEY"):
+        st.success("✓ Groq API configured")
+    elif os.getenv("OPENAI_KEY"):
+        st.success("✓ OpenAI API configured")
+    elif os.getenv("GEMINI_KEY"):
+        st.success("✓ Gemini API configured")
     else:
-        key_env = "GEMINI_KEY"
-        key_placeholder = "AIza..."
-
-    api_key = st.text_input(
-        f"{key_env}",
-        type="password",
-        placeholder=key_placeholder,
-        help="Your API key (not stored)",
-    )
-
-    # Set env var for code_reviewer
-    if api_key:
-        os.environ[key_env] = api_key
-        if "Groq" in api_choice:
-            os.environ["LLM_API"] = "groq"
-        elif "OpenAI" in api_choice:
-            os.environ["LLM_API"] = "openai"
-        else:
-            os.environ["LLM_API"] = "gemini"
+        st.error("⚠️ No API key found. Add to .streamlit/secrets.toml")
 
     st.markdown("---")
     st.subheader("Example Snippets")
