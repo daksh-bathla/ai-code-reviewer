@@ -124,10 +124,6 @@ with tab1:
         st.subheader("Actions")
         review_btn = st.button("🚀 Review Code", use_container_width=True, type="primary")
 
-        if not api_key:
-            st.warning("⚠️ Enter API key in sidebar")
-            review_btn = False
-
         if review_btn and code.strip():
             with st.spinner("Analyzing code..."):
                 try:
